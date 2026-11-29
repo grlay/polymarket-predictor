@@ -1,2 +1,3 @@
 # Retrospective outputs are stored byte-for-byte (no line-ending conversion) so their sha256 matches the VM.
 retrospective/*.csv -text
+retrospective/frozen_combiner.json -text

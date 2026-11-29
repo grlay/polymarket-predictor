@@ -1,0 +1,57 @@
+{
+ "frozen_at": "2026-11-29T15:47:29Z",
+ "decision_rows": [
+  "R7",
+  "R11",
+  "R14",
+  "R16"
+ ],
+ "primary": "hybrid_verified",
+ "comparator": "market_calibrated",
+ "formula": "p = sigmoid(intercept + sum(coef_i * logit(clip(input_i, 0.01, 0.99))))",
+ "clip": [
+  0.01,
+  0.99
+ ],
+ "C": 1.0,
+ "weights": "event-balanced: each race cluster sums to 1",
+ "horizon_hours": 24,
+ "training": {
+  "snapshots": 68,
+  "clusters": 32,
+  "yes": 33,
+  "data_sha256": "ab30f1699ff9ef680d912a4ac4ccb0ce448376a0361251e142f7a634a4afa832"
+ },
+ "models": {
+  "market_calibrated": {
+   "inputs": [
+    "market"
+   ],
+   "intercept": -2.4192109662378382e-05,
+   "coef": [
+    1.5843418582034277
+   ]
+  },
+  "hybrid_verified": {
+   "inputs": [
+    "market",
+    "multi_verified"
+   ],
+   "intercept": -0.011756639033055457,
+   "coef": [
+    1.6633140821662693,
+    -0.2728264993973418
+   ]
+  }
+ },
+ "sensitivity": {
+  "fixed_50_50": "p = sigmoid(0.5*logit(market) + 0.5*logit(multi_verified)), inputs clipped",
+  "bayes_logistic_correction": {
+   "beta": [
+    -0.03868885916784023,
+    -0.8963278236505556
+   ],
+   "prior_sd": 1.0
+  }
+ }
+}
