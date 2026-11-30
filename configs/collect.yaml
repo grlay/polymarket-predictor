@@ -69,8 +69,8 @@ polymarket:
     - '(?i)\bapproval rating\b'        # opinion level
     - '(?i)\btreasury yield\b'         # a price, not a decision
     - '(?i)\bhow many\b'               # counts
-  page_size: 100
-  max_pages: 8                       # per tag slug; 'trump' returned exactly 300 events with 3 pages, so it was truncated
+  page_size: 50                      # was 100: since 2026-11-12 Gamma serves /events pages above 50 gzip-only (HTTP 406 otherwise), R22
+  max_pages: 16                      # per tag slug; was 8 x 100 = 800 events per tag, kept at 16 x 50 (R22; 'trump' had about 300)
   min_days_to_end: 1.1               # need time left for at least the 24 h horizon
   max_days_to_end: 75                # deadlines inside the collection window, so labels arrive
   min_liquidity: 1000                # same thresholds as market_filters.yaml, applied at discovery
