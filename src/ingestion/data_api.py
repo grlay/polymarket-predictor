@@ -58,14 +58,18 @@ def parse_resolution(row, market):
     """
     if str(row.get('status', '')).lower() != 'resolved':
         return None
-    price = int(row['price'])
+    try:                                             # seen 4 Dec 2026: a 'resolved' record without price
+        price = int(row['price'])
+        resolved_at = timestamp(int(row['last_update_timestamp']))
+    except (KeyError, TypeError, ValueError):
+        raise ValueError('Resolved record without a usable price or time: quarantine and review') from None
     if price == ONE:
         winner = 0
     elif price == 0:
         winner = 1
     else:
         raise ValueError('Split/non-binary resolution excluded from binary evaluation')
-    return int(winner == market['yes_index']), timestamp(int(row['last_update_timestamp']))
+    return int(winner == market['yes_index']), resolved_at
 
 
 def store_resolution(con, market, records, observed, ref):

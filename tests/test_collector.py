@@ -166,6 +166,18 @@ class ResolutionTests(unittest.TestCase):
             data_api.collect_resolutions(client, self.con, self.cfg, [self.market, second])
         self.assertEqual([r['market_id'] for r in rows(self.con, 'SELECT * FROM resolutions')], ['1'])
 
+    def test_resolved_record_without_price_is_quarantined_not_batch_breaking(self):
+        # 4 Dec 2026: a 'resolved' record with no price raised KeyError, which failed the whole batch of 20 hourly
+        no_price = {k: v for k, v in RESOLVED_NO.items() if k != 'price'}
+        with self.assertRaisesRegex(ValueError, 'without a usable price'):
+            data_api.parse_resolution(no_price, {'yes_index': 0})
+        second = dict(self.market, market_id='2', condition_id='0xc2', yes_token='y2', no_token='n2')
+        insert(self.con, 'markets', second)
+        client = FakeGamma({'data': [RESOLVED_NO, {**no_price, 'condition_id': '0xc2'}]}, NOW + 99)
+        with self.assertRaisesRegex(ValueError, '1 stored; 1 problem'):
+            data_api.collect_resolutions(client, self.con, self.cfg, [self.market, second])
+        self.assertEqual([r['market_id'] for r in rows(self.con, 'SELECT * FROM resolutions')], ['1'])
+
 
 class GdeltTests(unittest.TestCase):
     def setUp(self):
