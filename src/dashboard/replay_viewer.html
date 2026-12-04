@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HX2605 replay viewer: 2026 US midterm markets</title>
+<style>
+  :root { --ink:#16202c; --muted:#5b6878; --line:#dde3ea; --bg:#f4f6f9; --card:#fff; --accent:#2457c5;
+          --market:#6b7280; --agent:#2457c5; --comb:#7c3aed; --good:#15803d; --bad:#b91c1c; --warn:#fff4d6; }
+  * { box-sizing:border-box }
+  body { margin:0; font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg) }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 24px; display:flex; gap:24px; align-items:center; flex-wrap:wrap }
+  header h1 { font-size:22px; margin:0 }
+  header .sub { color:var(--muted); font-size:15px }
+  nav { margin-left:auto; display:flex; gap:6px }
+  button { font:inherit; cursor:pointer }
+  .tab { border:1px solid var(--line); background:var(--card); padding:6px 14px; border-radius:8px }
+  .tab.on { background:var(--accent); color:#fff; border-color:var(--accent) }
+  .banner { background:var(--warn); padding:8px 24px; font-size:15px; border-bottom:1px solid #f0dca0 }
+  .page { display:none } .page.on { display:grid }
+  #forecasts { grid-template-columns:330px 1fr; min-height:calc(100vh - 110px) }
+  aside { background:var(--card); border-right:1px solid var(--line); padding:14px; overflow:auto; max-height:calc(100vh - 110px) }
+  .seg { display:flex; gap:4px; margin-bottom:10px }
+  .seg button { flex:1; border:1px solid var(--line); background:#fff; padding:6px; border-radius:8px }
+  .seg button.on { background:var(--ink); color:#fff }
+  #search { width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:15px; margin-bottom:10px }
+  .race { font-weight:600; font-size:14px; margin:12px 0 4px; color:var(--muted); text-transform:uppercase; letter-spacing:.02em }
+  .mk { display:block; width:100%; text-align:left; border:0; background:none; padding:6px 8px; border-radius:6px; font-size:15px }
+  .mk:hover { background:var(--bg) } .mk.on { background:#e6edfb; font-weight:600 }
+  .mk .star { color:#d97706 }
+  main { padding:22px 28px; overflow:auto; max-height:calc(100vh - 110px) }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 22px; margin-bottom:18px }
+  .racename { color:var(--muted); font-size:15px; margin-bottom:4px }
+  .q { font-size:26px; font-weight:650; margin:0 0 8px; line-height:1.25 }
+  .meta { color:var(--muted); font-size:15px; display:flex; gap:22px; flex-wrap:wrap }
+  .top { display:grid; grid-template-columns:1fr 230px; gap:18px }
+  .outcome { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center }
+  .outcome .big { font-size:44px; font-weight:800; letter-spacing:.02em }
+  .outcome .yes { color:var(--good) } .outcome .no { color:var(--bad) }
+  #reveal { background:var(--ink); color:#fff; border:0; padding:10px 18px; border-radius:10px; font-weight:600 }
+  .grp { font-size:14px; font-weight:650; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; margin:14px 0 6px }
+  .row { display:grid; grid-template-columns:260px 1fr 70px 92px; gap:12px; align-items:center; padding:5px 0 }
+  .row .name { font-size:16px } .row .code { display:block; font:12px ui-monospace,Consolas,monospace; color:var(--muted) }
+  .track { position:relative; height:24px; background:#eef1f5; border-radius:6px; overflow:visible }
+  .fill { position:absolute; left:0; top:0; bottom:0; border-radius:6px }
+  .mline { position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--ink); opacity:.55 }
+  .pct { font-weight:700; text-align:right; font-variant-numeric:tabular-nums }
+  .brier { font-size:14px; text-align:right; font-variant-numeric:tabular-nums; color:var(--muted) }
+  .brier.good { color:var(--good); font-weight:650 } .brier.bad { color:var(--bad) }
+  .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:999px; background:#efe7ff; color:var(--comb); margin-left:6px; vertical-align:middle; font-weight:600 }
+  .na { color:var(--muted); font-size:14px; font-style:italic }
+  .stabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px }
+  .stabs button { border:1px solid var(--line); background:#fff; padding:5px 12px; border-radius:999px; font-size:14px }
+  .stabs button.on { background:var(--agent); color:#fff; border-color:var(--agent) }
+  .rationale { white-space:pre-wrap; font-size:16px; background:var(--bg); padding:12px 14px; border-radius:8px }
+  .chips span { display:inline-block; background:#fde8e8; color:var(--bad); border-radius:999px; padding:2px 9px; font-size:13px; margin:6px 6px 0 0 }
+  .check { margin:12px 0 6px; font-size:15px } .check b { color:var(--good) }
+  .doc { display:grid; grid-template-columns:22px 1fr 150px; gap:10px; padding:7px 0; border-top:1px solid var(--line); font-size:15px }
+  .doc .src { color:var(--muted); font-size:13px }
+  .doc .when { white-space:pre-line; color:var(--muted); font-size:13px; text-align:right; font-variant-numeric:tabular-nums }
+  .doc.cited .t { font-weight:600 }
+  details summary { cursor:pointer; color:var(--accent); margin-top:8px; font-size:15px }
+  #scores { padding:22px 28px; display:none; gap:18px } #scores.on { display:block }
+  table { border-collapse:collapse; width:100%; font-size:16px; font-variant-numeric:tabular-nums }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line) }
+  th { font-size:13px; text-transform:uppercase; color:var(--muted); letter-spacing:.03em }
+  td.n { text-align:right } th.n { text-align:right }
+  tr.ref td { background:#f1f3f6; font-weight:600 }
+  .small { font-size:14px; color:var(--muted) }
+  kbd { font:12px ui-monospace,monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 5px; background:#fff }
+  @media (max-width:1100px) { #forecasts { grid-template-columns:1fr } aside { max-height:none } .top { grid-template-columns:1fr } .row { grid-template-columns:170px 1fr 60px 80px } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Replay viewer: 2026 US midterm markets</h1>
+    <div class="sub" id="runinfo"></div>
+  </div>
+  <nav><button class="tab on" data-page="forecasts">Forecasts</button><button class="tab" data-page="scores">Scores</button></nav>
+</header>
+<div class="banner" id="banner"></div>
+
+<section class="page on" id="forecasts">
+  <aside>
+    <div class="seg" id="hseg"><button data-h="24" class="on">24 h before</button><button data-h="168">168 h before</button></div>
+    <input id="search" placeholder="Filter races or questions">
+    <div id="list"></div>
+    <p class="small" style="margin-top:16px"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> change market &middot; <kbd>R</kbd> reveal outcome &middot; <span class="star" style="color:#d97706">&#9733;</span> demo markets</p>
+  </aside>
+  <main>
+    <div class="top">
+      <div class="card">
+        <div class="racename" id="race"></div>
+        <p class="q" id="question"></p>
+        <div class="meta" id="meta"></div>
+      </div>
+      <div class="card outcome" id="outcome"></div>
+    </div>
+    <div class="card" id="bars"></div>
+    <div class="card" id="reason"></div>
+  </main>
+</section>
+
+<section class="page" id="scores"></section>
+
+<script>
+const DATA = /*__DATA__*/null;
+const DEMO = ['630734', '629337'];
+const NAMES = {
+  market: ['Market price', 'reference'],
+  llm_no_retrieval: ['No news: model memory only', 'H5 baseline'],
+  base_rate_agent: ['Base-rate specialist', ''],
+  news_agent: ['News specialist', ''],
+  single_agent_rag: ['One agent reading the news', ''],
+  single_agent_kx: ['One agent, 3 runs averaged', 'same call budget (H3)'],
+  multi_unverified: ['Two specialists, averaged', 'no verifier (H2)'],
+  multi_verified: ['Two specialists + verifier', 'primary agent signal'],
+  hybrid_verified: ['Hybrid: price + verifier', ''],
+  market_calibrated: ['Price, recalibrated', 'RQ1 comparator'],
+};
+const AGENTS = ['llm_no_retrieval', 'base_rate_agent', 'news_agent', 'single_agent_rag', 'single_agent_kx', 'multi_unverified', 'multi_verified'];
+const COMBINED = ['hybrid_verified', 'market_calibrated'];
+const state = { h: 24, id: null, revealed: false, sys: 'multi_verified', filter: '' };
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const pct = (p) => p == null ? '' : (100 * p).toFixed(p < 0.1 || p > 0.9 ? 1 : 0) + '%';
+const fmtTime = (t) => new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+const hrs = (s) => { const h = s / 3600; return h < 48 ? h.toFixed(1) + ' h' : (h / 24).toFixed(1) + ' days'; };
+
+function snaps() { return DATA.snapshots.filter(s => s.horizon === state.h); }
+function current() { return DATA.snapshots.find(s => s.snapshot_id === state.id); }
+
+function init() {
+  const run = DATA.runs.map(r => `${r.model} (${r.provider})`).filter((v, i, a) => a.indexOf(v) === i).join(', ');
+  $('runinfo').textContent = `Forecasts made at past cutoffs using only news available before each cutoff · model: ${run}`;
+  $('banner').textContent = DATA.note + ' Not evidence of live accuracy: the live test is Term 2.';
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === b.dataset.page));
+  });
+  document.querySelectorAll('#hseg button').forEach(b => b.onclick = () => setH(+b.dataset.h));
+  $('search').oninput = (e) => { state.filter = e.target.value.toLowerCase(); list(); };
+  document.addEventListener('keydown', key);
+  const first = snaps().find(s => s.market_id === DEMO[0]) || snaps()[0];
+  state.id = first && first.snapshot_id;
+  list(); show(); scores();
+}
+
+function setH(h) {
+  const cur = current();
+  state.h = h;
+  document.querySelectorAll('#hseg button').forEach(b => b.classList.toggle('on', +b.dataset.h === h));
+  const same = cur && snaps().find(s => s.market_id === cur.market_id);
+  state.id = (same || snaps()[0] || {}).snapshot_id;
+  state.revealed = false; list(); show();
+}
+
+function visible() {
+  const f = state.filter;
+  return snaps().filter(s => !f || (s.race + ' ' + s.question).toLowerCase().includes(f));
+}
+
+function list() {
+  const box = $('list'); box.innerHTML = '';
+  let race = null;
+  const rows = visible().slice().sort((a, b) => (DEMO.includes(b.market_id) - DEMO.includes(a.market_id)) || a.race.localeCompare(b.race) || a.question.localeCompare(b.question));
+  for (const s of rows) {
+    if (s.race !== race) { race = s.race; box.appendChild(el('div', 'race', race || s.event_group)); }
+    const b = el('button', 'mk' + (s.snapshot_id === state.id ? ' on' : ''));
+    if (DEMO.includes(s.market_id)) b.appendChild(el('span', 'star', '★ '));
+    b.appendChild(document.createTextNode(s.question));
+    b.onclick = () => { state.id = s.snapshot_id; state.revealed = false; list(); show(); };
+    box.appendChild(b);
+  }
+  if (!rows.length) box.appendChild(el('p', 'small', 'No markets at this horizon.'));
+}
+
+function key(e) {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'r' || e.key === 'R') { state.revealed = !state.revealed; show(); }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const rows = visible().slice().sort((a, b) => (DEMO.includes(b.market_id) - DEMO.includes(a.market_id)) || a.race.localeCompare(b.race) || a.question.localeCompare(b.question));
+    const i = rows.findIndex(s => s.snapshot_id === state.id);
+    const j = Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    if (rows[j]) { state.id = rows[j].snapshot_id; state.revealed = false; list(); show(); e.preventDefault(); }
+  }
+}
+
+function show() {
+  const s = current();
+  if (!s) return;
+  $('race').textContent = s.race;
+  $('question').textContent = s.question;
+  const meta = $('meta'); meta.innerHTML = '';
+  meta.appendChild(el('span', '', 'Cutoff: ' + fmtTime(s.cutoff)));
+  meta.appendChild(el('span', '', 'Deadline: ' + fmtTime(s.scheduled_end)));
+  meta.appendChild(el('span', '', `Horizon: ${s.horizon} h before the deadline`));
+  outcome(s); bars(s); reason(s);
+}
+
+function outcome(s) {
+  const box = $('outcome'); box.innerHTML = '';
+  if (!state.revealed) {
+    box.appendChild(el('div', 'small', 'Outcome'));
+    box.appendChild(el('div', 'big', '?'));
+    const b = el('button', '', 'Reveal outcome'); b.id = 'reveal';
+    b.onclick = () => { state.revealed = true; show(); };
+    box.appendChild(b);
+  } else {
+    box.appendChild(el('div', 'small', 'Outcome'));
+    box.appendChild(el('div', 'big ' + (s.outcome ? 'yes' : 'no'), s.outcome ? 'YES' : 'NO'));
+    box.appendChild(el('div', 'small', 'Brier score shown per system: (p − outcome)², lower is better'));
+  }
+}
+
+function barRow(name, p, color, mkt, y, tag) {
+  const r = el('div', 'row');
+  const n = el('div', 'name', NAMES[name] ? NAMES[name][0] : name);
+  if (tag) n.appendChild(el('span', 'tag', tag));
+  n.appendChild(el('span', 'code', name + (NAMES[name] && NAMES[name][1] ? ' · ' + NAMES[name][1] : '')));
+  r.appendChild(n);
+  const t = el('div', 'track');
+  if (p != null) { const f = el('div', 'fill'); f.style.width = (100 * p) + '%'; f.style.background = color; t.appendChild(f); }
+  if (mkt != null && name !== 'market') { const m = el('div', 'mline'); m.style.left = `calc(${100 * mkt}% - 1px)`; m.title = 'market price'; t.appendChild(m); }
+  r.appendChild(t);
+  r.appendChild(p == null ? el('div', 'pct na', 'n/a') : el('div', 'pct', pct(p)));
+  const b = el('div', 'brier');
+  if (state.revealed && p != null) {
+    const bs = (p - y) ** 2, bm = (mkt - y) ** 2;
+    b.textContent = 'Brier ' + bs.toFixed(3);
+    if (name !== 'market') b.classList.add(bs < bm - 1e-9 ? 'good' : bs > bm + 1e-9 ? 'bad' : '');
+  }
+  r.appendChild(b);
+  return r;
+}
+
+function bars(s) {
+  const box = $('bars'); box.innerHTML = '';
+  const head = el('div', 'grp', 'Probability of YES'); head.style.marginTop = '0'; box.appendChild(head);
+  box.appendChild(barRow('market', s.market, 'var(--market)', s.market, s.outcome));
+  box.appendChild(el('div', 'grp', 'AI systems: never shown the price (dark line = market price)'));
+  for (const a of AGENTS) box.appendChild(barRow(a, s.systems[a], 'var(--agent)', s.market, s.outcome));
+  box.appendChild(el('div', 'grp', 'Combined with the price: frozen Term 1 models'));
+  if (Object.keys(s.combined).length) {
+    for (const c of COMBINED) box.appendChild(barRow(c, s.combined[c], 'var(--comb)', s.market, s.outcome, 'in-sample'));
+    box.appendChild(el('p', 'small', `Fitted on these same ${DATA.frozen.training.snapshots} replay snapshots (${DATA.frozen.training.clusters} races), frozen ${DATA.frozen.frozen_at.slice(0, 10)}, before any live outcome. On the replay they are in-sample; the out-of-sample test is live, in Term 2.`));
+  } else {
+    box.appendChild(el('p', 'na', 'Fitted at 24 h only (the 168 h replay is partial): not applied here.'));
+  }
+}
+
+function reason(s) {
+  const box = $('reason'); box.innerHTML = '';
+  const avail = ['multi_verified', 'news_agent', 'base_rate_agent', 'llm_no_retrieval'].filter(k => s.answers[k]);
+  box.appendChild(el('div', 'grp', 'Why: the answer and the evidence it was given')).style.marginTop = '0';
+  if (!avail.length) { box.appendChild(el('p', 'na', 'No stored answer for this snapshot (for example, refused for insufficient evidence).')); return; }
+  if (!avail.includes(state.sys)) state.sys = avail[0];
+  const tabs = el('div', 'stabs');
+  for (const k of avail) { const b = el('button', k === state.sys ? 'on' : '', NAMES[k][0]); b.onclick = () => { state.sys = k; reason(s); }; tabs.appendChild(b); }
+  box.appendChild(tabs);
+  const a = s.answers[state.sys];
+  box.appendChild(el('div', 'rationale', a.rationale || '(no rationale)'));
+  if (a.flags && a.flags.length) { const c = el('div', 'chips'); a.flags.forEach(f => c.appendChild(el('span', '', f))); box.appendChild(c); }
+  const off = a.offered || [];
+  if (!off.length) { box.appendChild(el('p', 'small', 'This system is given no documents (question and rules only).')); return; }
+  const latest = Math.max(...off.map(o => o.available_at));
+  const chk = el('div', 'check');
+  chk.appendChild(el('b', '', '✓ '));
+  chk.appendChild(document.createTextNode(`${off.length} documents offered; all available before the cutoff (latest ${hrs(s.cutoff - latest)} before it). ${a.cited.length} cited.`));
+  box.appendChild(chk);
+  const cited = new Set(a.cited);
+  const docRow = (o) => {
+    const d = el('div', 'doc' + (cited.has(o.id) ? ' cited' : ''));
+    d.appendChild(el('div', '', cited.has(o.id) ? '★' : ''));
+    const t = el('div'); t.appendChild(el('div', 't', o.title)); t.appendChild(el('div', 'src', o.source)); d.appendChild(t);
+    d.appendChild(el('div', 'when', fmtTime(o.available_at) + '\n' + hrs(s.cutoff - o.available_at) + ' before cutoff'));
+    return d;
+  };
+  off.filter(o => cited.has(o.id)).forEach(o => box.appendChild(docRow(o)));
+  const rest = off.filter(o => !cited.has(o.id));
+  if (rest.length) {
+    const det = el('details'); det.appendChild(el('summary', '', `Show the other ${rest.length} documents offered (not cited)`));
+    rest.forEach(o => det.appendChild(docRow(o))); box.appendChild(det);
+  }
+}
+
+function scoreTable(rows, title, note) {
+  const card = el('div', 'card');
+  card.appendChild(el('h3', '', title)).style.marginTop = '0';
+  if (note) card.appendChild(el('p', 'small', note));
+  const t = el('table'); const hr = el('tr');
+  ['System', 'Brier', 'Log loss', 'Δ Brier vs market', '95% CI (race bootstrap)'].forEach((h, i) => hr.appendChild(el('th', i ? 'n' : '', h)));
+  t.appendChild(hr);
+  for (const [name, r] of Object.entries(rows)) {
+    const tr = el('tr', name === 'market' ? 'ref' : '');
+    const n = el('td', '', NAMES[name] ? NAMES[name][0] : name); n.appendChild(el('span', 'code', name)); tr.appendChild(n);
+    tr.appendChild(el('td', 'n', r.brier.toFixed(4)));
+    tr.appendChild(el('td', 'n', r.log_loss.toFixed(3)));
+    tr.appendChild(el('td', 'n', r.diff_vs_market == null ? '' : (r.diff_vs_market >= 0 ? '+' : '') + r.diff_vs_market.toFixed(4)));
+    tr.appendChild(el('td', 'n', r.ci95 ? `[${r.ci95.map(v => (v >= 0 ? '+' : '') + v.toFixed(4)).join(', ')}]` : ''));
+    t.appendChild(tr);
+  }
+  card.appendChild(t);
+  return card;
+}
+
+function scores() {
+  const box = $('scores'); box.innerHTML = '';
+  const S = DATA.scores;
+  const intro = el('div', 'card');
+  intro.appendChild(el('p', '', 'Brier score = mean of (probability − outcome)², averaged within each market, then within each race, each race weighted equally. Lower is better; a negative Δ means better than the market. Same numbers as the Term 1 report.'));
+  box.appendChild(intro);
+  if (!S) { box.appendChild(el('p', 'na', 'scores.json was not available when this page was built.')); return; }
+  for (const h of ['24h', '168h']) {
+    if (!S[h]) continue;
+    const rows = S[h].cohort_A, any = Object.values(rows)[0];
+    if (!any) continue;
+    box.appendChild(scoreTable(rows, `${h.replace('h', ' h')} before the deadline: ${any.snapshots} snapshots, ${any.clusters} races`,
+      h === '168h' ? 'Secondary: the 168 h replay is partial.' : 'Primary horizon.'));
+  }
+  const C = DATA.combiner_report;
+  if (C && C.loo_brier) {
+    const card = el('div', 'card');
+    card.appendChild(el('h3', '', 'Combined models, leave one race out (out-of-sample within the replay)')).style.marginTop = '0';
+    const t = el('table'); const hr = el('tr'); ['Model', 'Brier'].forEach((h, i) => hr.appendChild(el('th', i ? 'n' : '', h))); t.appendChild(hr);
+    for (const [k, v] of Object.entries(C.loo_brier)) { const tr = el('tr', k === 'market' ? 'ref' : ''); tr.appendChild(el('td', '', k)); tr.appendChild(el('td', 'n', v.toFixed(4))); t.appendChild(tr); }
+    card.appendChild(t);
+    if (C.c) card.appendChild(el('p', 'small', `Weight on the verifier in the hybrid, c = ${C.c.estimate.toFixed(3)}; 95% CI [${C.c.ci95.map(v => v.toFixed(3)).join(', ')}] (${C.c.draws} race-bootstrap draws).`));
+    box.appendChild(card);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
