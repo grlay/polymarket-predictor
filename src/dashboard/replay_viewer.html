@@ -40,7 +40,7 @@
   #reveal { background:var(--ink); color:#fff; border:0; padding:10px 18px; border-radius:10px; font-weight:600 }
   .grp { font-size:14px; font-weight:650; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; margin:14px 0 6px }
   .row { display:grid; grid-template-columns:260px 1fr 70px 92px; gap:12px; align-items:center; padding:5px 0 }
-  .row .name { font-size:16px } .row .code { display:block; font:12px ui-monospace,Consolas,monospace; color:var(--muted) }
+  .row .name { font-size:16px } .code { display:block; font:12px ui-monospace,Consolas,monospace; color:var(--muted) }
   .track { position:relative; height:24px; background:#eef1f5; border-radius:6px; overflow:visible }
   .fill { position:absolute; left:0; top:0; bottom:0; border-radius:6px }
   .mline { position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--ink); opacity:.55 }
@@ -118,6 +118,12 @@ const NAMES = {
   multi_verified: ['Two specialists + verifier', 'primary agent signal'],
   hybrid_verified: ['Hybrid: price + verifier', ''],
   market_calibrated: ['Price, recalibrated', 'RQ1 comparator'],
+  half: ['Always 50%', 'naive baseline'],
+  uniform: ['Equal split within the race', 'naive baseline'],
+  fixed_50_50: ['Fixed 50/50: price + verifier', 'pre-specified, exploratory'],
+  market_calibrated_loo: ['Price, recalibrated', 'leave one race out'],
+  hybrid_verified_loo: ['Hybrid: price + verifier', 'leave one race out'],
+  bayes_correction_loo: ['Bayesian correction', 'leave one race out, sensitivity'],
 };
 const AGENTS = ['llm_no_retrieval', 'base_rate_agent', 'news_agent', 'single_agent_rag', 'single_agent_kx', 'multi_unverified', 'multi_verified'];
 const COMBINED = ['hybrid_verified', 'market_calibrated'];
@@ -324,7 +330,7 @@ function scores() {
     const card = el('div', 'card');
     card.appendChild(el('h3', '', 'Combined models, leave one race out (out-of-sample within the replay)')).style.marginTop = '0';
     const t = el('table'); const hr = el('tr'); ['Model', 'Brier'].forEach((h, i) => hr.appendChild(el('th', i ? 'n' : '', h))); t.appendChild(hr);
-    for (const [k, v] of Object.entries(C.loo_brier)) { const tr = el('tr', k === 'market' ? 'ref' : ''); tr.appendChild(el('td', '', k)); tr.appendChild(el('td', 'n', v.toFixed(4))); t.appendChild(tr); }
+    for (const [k, v] of Object.entries(C.loo_brier)) { const tr = el('tr', k === 'market' ? 'ref' : ''); const n = el('td', '', NAMES[k] ? NAMES[k][0] : k); n.appendChild(el('span', 'code', k + (NAMES[k] && NAMES[k][1] ? ' · ' + NAMES[k][1] : ''))); tr.appendChild(n); tr.appendChild(el('td', 'n', v.toFixed(4))); t.appendChild(tr); }
     card.appendChild(t);
     if (C.c) card.appendChild(el('p', 'small', `Weight on the verifier in the hybrid, c = ${C.c.estimate.toFixed(3)}; 95% CI [${C.c.ci95.map(v => v.toFixed(3)).join(', ')}] (${C.c.draws} race-bootstrap draws).`));
     box.appendChild(card);
