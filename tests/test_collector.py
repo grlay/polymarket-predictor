@@ -178,6 +178,28 @@ class ResolutionTests(unittest.TestCase):
             data_api.collect_resolutions(client, self.con, self.cfg, [self.market, second])
         self.assertEqual([r['market_id'] for r in rows(self.con, 'SELECT * FROM resolutions')], ['1'])
 
+    # The record returned for market 7516179 on 5 Dec 2026 (new format, trimmed); Gamma shows outcomePrices ["0","1"]: No.
+    NEW_FORMAT = {'condition_id': '0xc1', 'status': 'resolved', 'last_update_timestamp': '2026-12-04T08:45:49Z',
+                  'market_type': 'BINARY', 'payouts': [0, 1000000], 'resolved_at': '2026-12-04T08:45:49Z',
+                  'uma': {'state': 'settled', 'settled_price': '0'}}
+
+    def test_new_format_payouts_and_settled_price(self):
+        self.assertEqual(data_api.parse_resolution(self.NEW_FORMAT, {'yes_index': 0}), (0, 1796373949))
+        self.assertEqual(data_api.parse_resolution(self.NEW_FORMAT, {'yes_index': 1})[0], 1)
+        yes = {**self.NEW_FORMAT, 'payouts': [1000000, 0], 'uma': {'settled_price': str(10 ** 18)}}
+        self.assertEqual(data_api.parse_resolution(yes, {'yes_index': 0})[0], 1)
+        self.assertEqual(self.collect([self.NEW_FORMAT]), 1)
+        self.assertEqual(rows(self.con, 'SELECT outcome, resolved_at FROM resolutions')[0], dict(outcome=0, resolved_at=1796373949))
+
+    def test_new_format_problems_are_quarantined(self):
+        bad = [{**self.NEW_FORMAT, 'uma': {'settled_price': str(10 ** 18)}},          # payouts and price disagree
+               {**self.NEW_FORMAT, 'payouts': [500000, 500000]},                       # split
+               {**self.NEW_FORMAT, 'market_type': 'CATEGORICAL'},
+               {k: v for k, v in self.NEW_FORMAT.items() if k != 'uma'},               # no settled price
+               {k: v for k, v in self.NEW_FORMAT.items() if k != 'payouts'}]           # no payouts, no price
+        for row in bad:
+            with self.assertRaises(ValueError):
+                data_api.parse_resolution(row, {'yes_index': 0})
 
 class GdeltTests(unittest.TestCase):
     def setUp(self):

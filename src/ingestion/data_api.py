@@ -53,23 +53,43 @@ ONE = 10 ** 18  # UMA price scale: 0 -> second outcome wins, 1e18 -> first outco
 def parse_resolution(row, market):
     """Return (yes_won, resolved_at) for a final binary record, None if not final; raise if excluded.
 
-    Verified against live /v2/resolutions records (Nov 2026): fields are status, price,
-    last_update_timestamp. There is no payouts array. A 'proposed' record is NOT a label.
+    Two record formats (live /v2/resolutions). A 'proposed'/'posed' record is NOT a label.
+      * Nov 2026 (all 110 labels stored to 4 Dec, still returned so): status, price, last_update_timestamp (epoch).
+      * Since 4 Dec 2026 for newly resolved markets: no price; payouts [first, second], uma.settled_price, and
+        ISO timestamps. Both must name the same winner, otherwise the record is quarantined (decisions log R23).
     """
     if str(row.get('status', '')).lower() != 'resolved':
         return None
-    try:                                             # seen 4 Dec 2026: a 'resolved' record without price
-        price = int(row['price'])
-        resolved_at = timestamp(int(row['last_update_timestamp']))
-    except (KeyError, TypeError, ValueError):
+    try:
+        if 'price' in row:
+            winner = price_winner(int(row['price']))
+        else:
+            winner = payouts_winner(row)
+        resolved_at = timestamp(row.get('last_update_timestamp') or row['resolved_at'])
+    except (KeyError, TypeError):
         raise ValueError('Resolved record without a usable price or time: quarantine and review') from None
-    if price == ONE:
-        winner = 0
-    elif price == 0:
-        winner = 1
-    else:
-        raise ValueError('Split/non-binary resolution excluded from binary evaluation')
     return int(winner == market['yes_index']), resolved_at
+
+
+def price_winner(price):
+    if price == ONE:
+        return 0
+    if price == 0:
+        return 1
+    raise ValueError('Split/non-binary resolution excluded from binary evaluation')
+
+
+def payouts_winner(row):
+    """New format: payouts must be binary with one winner and agree with the UMA settled price."""
+    if row.get('market_type', 'BINARY') != 'BINARY':
+        raise ValueError('Non-binary market type excluded from binary evaluation')
+    payouts = [int(x) for x in row['payouts']]
+    if len(payouts) != 2 or min(payouts) != 0 or max(payouts) <= 0 or payouts[0] == payouts[1]:
+        raise ValueError('Split/non-binary resolution excluded from binary evaluation')
+    winner = payouts.index(max(payouts))
+    if price_winner(int(row['uma']['settled_price'])) != winner:
+        raise ValueError('Payouts and settled price disagree: quarantine and review')
+    return winner
 
 
 def store_resolution(con, market, records, observed, ref):
