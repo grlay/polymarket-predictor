@@ -184,6 +184,20 @@ run is older than 2.5 intervals; it also lists the longest gaps of the last 7 da
 open markets with no quote in 30 minutes, unresolved markets past their deadline, and projected disk days left.
 Exit code 2 means something needs attention. Run it after waking the laptop and once a day.
 
+**Watchdog (R24, runs on the VM, reads only the history log and indexed lookups, takes seconds):**
+
+```bash
+cd ~/polymarket-predictor && .venv/bin/python -m scripts.notify_status            # dry run: shows what it found and would send
+cd ~/polymarket-predictor && .venv/bin/python -m scripts.notify_status --send     # pushes to ntfy.sh, saves state
+```
+
+The resolutions job retries markets it can never label (non-binary types, unusable records) every hour, so its runs
+look "failed" permanently. After reviewing them, accept the current count once, e.g. `--ack-resolution-problems 14
+--ack-late-labels 14 --send`; any higher count or any other error still alerts. The ntfy topic is a long random string kept in `~/.config/hx2605_ntfy_topic` on the VM only (`chmod 600`); never put
+it in the repo or in a chat. Cron (every 3 hours, minute 40): `40 */3 * * * cd /home/<user>/polymarket-predictor &&
+.venv/bin/python -m scripts.notify_status --send >> artifacts/research/notify.log 2>&1`. Use this daily check in
+preference to `collector_status`, which scans the whole price table and now takes minutes.
+
 `backup_db` takes a consistent online copy of the SQLite file (compressed, 14 kept) and copies each finished
 UTC day of the raw archive once. Point `--dest` at a different drive: a backup on the same disk does not protect
 against disk failure. Gaps cannot be backfilled, so this is the only protection for what is already collected.

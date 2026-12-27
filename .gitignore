@@ -22,3 +22,6 @@ agent.md
 
 # Term 1 report drafts (Overleaf is the master copy; the repo is public)
 report/
+# Submitted report PDFs carry student IDs; never commit them
+HXU2605_*final-term_report*.pdf
+*final-term_report*.pdf*
